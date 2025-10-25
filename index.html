@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>✋ Touchless Illustrator</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="voice.css" />
+  <style>
+    #video, #canvas {
+      /* Flip horizontally for a mirror effect */
+      transform: scaleX(-1);
+    }
+  </style>
+</head>
+<body>
+  <div id="splash-screen">
+    <img src="images/splash_logo.png" alt="Loading Virtual Painter..." id="splash-logo">
+  </div>
+
+  <h1>🎨 Virtual Painter</h1>
+  <canvas id="draw-canvas"></canvas>
+  <canvas id="cursor-canvas"></canvas>
+  <div id="toolbox">
+    <div class="tool-section" id="color-palette">
+      <!-- Colors will be added here by script.js -->
+    </div>
+    <div class="tool-section" id="brush-sizes">
+      <button class="brush-size-btn" data-size="5">S</button>
+      <button class="brush-size-btn" data-size="15">M</button>
+      <button class="brush-size-btn" data-size="30">L</button>
+    </div>
+    <div class="tool-section">
+      <button id="undo-btn" title="Undo">Undo</button>
+      <button id="redo-btn" title="Redo">Redo</button>
+      <button id="clear-btn" title="New Canvas">Clear</button>
+      <button id="save-btn" title="Save">Save</button>
+    </div>
+  </div>
+  <video id="video" autoplay muted playsinline></video>
+
+  <!-- Voice Command Status Display -->
+  <div id="voice-status"></div>
+
+  <!-- MediaPipe + Camera -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="script.js"></script>
+  <script src="voice.js"></script>
+</body>
+</html>

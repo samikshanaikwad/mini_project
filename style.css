@@ -1,0 +1,201 @@
+body {
+  margin: 0;
+  background: #121212;
+  color: white;
+  font-family: sans-serif;
+  overflow: hidden;
+}
+
+h1 {
+  text-align: center;
+  padding: 10px;
+  background: #1e1e1e;
+  margin: 0;
+}
+
+#draw-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0; /* Background canvas for drawing */
+}
+
+#cursor-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4; /* Transparent top-layer canvas for the cursor */
+  /* Clicks should go "through" this canvas to the toolbox */
+  pointer-events: none;
+}
+
+video {
+  position: absolute;
+  bottom: 15px;
+  left: 15px;
+  width: 180px;
+  height: 135px;
+  border: 3px solid white;
+  border-radius: 10px;
+  z-index: 2;
+}
+
+/* Voice Status Display */
+#voice-status {
+  position: absolute;
+  bottom: 15px;
+  right: 15px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 14px;
+  z-index: 10;
+  transition: opacity 0.3s;
+}
+
+/* Toolbox Styles */
+#toolbox {
+  position: absolute;
+  bottom: 165px; /* Position above the video feed */
+  left: 15px;
+  background: rgba(40, 40, 40, 0.9);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  /* Changed to row to place color palette and buttons side-by-side */
+  flex-direction: column;
+  gap: 10px;
+  z-index: 3;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tool-section {
+  display: flex;
+  flex-direction: column; /* Stack tools vertically within each section */
+  gap: 8px;
+  justify-content: center;
+}
+
+#color-palette {
+  flex-direction: row; /* Arrange color swatches horizontally */
+  flex-wrap: wrap; /* Allow colors to wrap if needed */
+}
+
+.tool-section#brush-sizes {
+  flex-direction: row; /* Arrange brush sizes horizontally */
+}
+
+.color-swatch {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.color-swatch.active {
+  border-color: white;
+  transform: scale(1.15);
+}
+
+#toolbox button {
+  background: #444;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+
+.brush-size-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  padding: 0;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+#toolbox button.active {
+  background: #6e6e6e;
+  box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+}
+
+#toolbox button:hover {
+  background: #555;
+}
+
+/* Custom Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100; /* Make sure it's on top of everything */
+}
+
+.modal-content {
+  background: #2a2a2a;
+  padding: 25px 35px;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.modal-content p {
+  margin: 0 0 20px 0;
+  font-size: 18px;
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+}
+
+.modal-buttons button {
+  padding: 10px 20px;
+  border-radius: 5px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+/* Splash Screen Styles */
+#splash-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #121212; /* Same as body background */
+  z-index: 200; /* Highest z-index */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: opacity 0.8s ease-out;
+}
+
+#splash-screen.hidden {
+  opacity: 0;
+  pointer-events: none; /* Clicks go through it when hidden */
+}
+
+#splash-logo {
+  height: 90vh;
+  width: auto;
+  object-fit: cover; /* This makes the image cover the entire screen without distortion */
+}
