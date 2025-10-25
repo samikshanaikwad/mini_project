@@ -18,7 +18,7 @@ const brushSizeBtns = document.querySelectorAll(".brush-size-btn");
 let history = [];
 let redoStack = [];
 
-drawCanvas.width = cursorCanvas.width = window.innerWidth;
+git branch -M maindrawCanvas.width = cursorCanvas.width = window.innerWidth;
 drawCanvas.height = cursorCanvas.height = window.innerHeight;
 
 let backgroundColor = 'white'; // Define a variable for the background color
