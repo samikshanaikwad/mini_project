@@ -11,6 +11,7 @@ h1 {
   padding: 10px;
   background: #1e1e1e;
   margin: 0;
+  font-size: 1.8em; /* Default font size */
 }
 
 #draw-canvas {
@@ -27,6 +28,14 @@ h1 {
   z-index: 4; /* Transparent top-layer canvas for the cursor */
   /* Clicks should go "through" this canvas to the toolbox */
   pointer-events: none;
+}
+
+#laser-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3; /* Below cursor, above draw canvas */
+  pointer-events: none; /* Clicks should go through this canvas */
 }
 
 video {
@@ -55,14 +64,13 @@ video {
 
 /* Toolbox Styles */
 #toolbox {
-  position: absolute;
-  bottom: 165px; /* Position above the video feed */
-  left: 15px;
+  position: fixed; /* Use fixed to keep it on screen */
+  bottom: 165px; /* Default position above video feed */
+  left: 15px; /* Default position */
   background: rgba(40, 40, 40, 0.9);
   border-radius: 10px;
   padding: 10px;
   display: flex;
-  /* Changed to row to place color palette and buttons side-by-side */
   flex-direction: column;
   gap: 10px;
   z-index: 3;
@@ -198,4 +206,49 @@ video {
   height: 90vh;
   width: auto;
   object-fit: cover; /* This makes the image cover the entire screen without distortion */
+}
+
+/* --- Responsive Design --- */
+
+/* For tablets and smaller devices */
+@media (max-width: 768px) {
+  h1 {
+    font-size: 1.4em; /* Smaller title */
+    padding: 8px;
+  }
+
+  #toolbox {
+    /* Move toolbox to the bottom of the screen */
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    flex-direction: row; /* Arrange sections horizontally */
+    justify-content: space-around; /* Distribute sections evenly */
+    align-items: center;
+    border-radius: 0; /* Full width, no corner radius */
+    padding: 5px;
+    box-sizing: border-box;
+  }
+
+  .tool-section {
+    flex-direction: row; /* Arrange tools horizontally */
+    gap: 10px;
+  }
+
+  #color-palette {
+    flex-wrap: nowrap; /* Prevent colors from wrapping */
+    max-width: 50%; /* Limit width to avoid pushing other tools */
+    overflow-x: auto; /* Allow scrolling for colors if they overflow */
+  }
+
+  video {
+    /* Make video smaller and move it above the new toolbox */
+    width: 120px;
+    height: 90px;
+    bottom: 70px; /* Position above the bottom toolbox */
+  }
+
+  #voice-status {
+    bottom: 70px; /* Position above the bottom toolbox */
+  }
 }

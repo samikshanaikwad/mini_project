@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>✋ Touchless Illustrator</title>
   <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="voice.css" />
   <style>
     #video, #canvas {
       /* Flip horizontally for a mirror effect */
@@ -20,6 +19,7 @@
 
   <h1>🎨 Virtual Painter</h1>
   <canvas id="draw-canvas"></canvas>
+  <canvas id="laser-canvas"></canvas>
   <canvas id="cursor-canvas"></canvas>
   <div id="toolbox">
     <div class="tool-section" id="color-palette">
@@ -45,7 +45,6 @@
   <!-- MediaPipe + Camera -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
   <script src="script.js"></script>
   <script src="voice.js"></script>
 </body>

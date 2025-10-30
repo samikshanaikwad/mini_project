@@ -1,12 +1,14 @@
 const video = document.getElementById("video");
 const drawCanvas = document.getElementById("draw-canvas");
 const splashScreen = document.getElementById("splash-screen");
-// Create a global state object for cross-script communication
-window.appState = { isDrawing: false, isErasing: false, isPausedByVoice: false };
+// Create a global state object for cross-script communication, including new laser mode
+window.appState = { isDrawing: false, isErasing: false, isPausedByVoice: false, isLaserPointer: false };
 
 const drawCtx = drawCanvas.getContext("2d");
 const cursorCanvas = document.getElementById("cursor-canvas");
 const cursorCtx = cursorCanvas.getContext("2d");
+const laserCanvas = document.getElementById("laser-canvas"); // New laser canvas
+const laserCtx = laserCanvas.getContext("2d"); // New laser context
 const colorPalette = document.getElementById("color-palette");
 const undoBtn = document.getElementById("undo-btn");
 const redoBtn = document.getElementById("redo-btn");
@@ -18,30 +20,50 @@ const brushSizeBtns = document.querySelectorAll(".brush-size-btn");
 let history = [];
 let redoStack = [];
 
-drawCanvas.width = cursorCanvas.width = window.innerWidth;
-drawCanvas.height = cursorCanvas.height = window.innerHeight;
+function resizeCanvases() {
+  // Save the current drawing
+  const imageData = drawCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height);
+
+  // Get new dimensions
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  // Resize all canvases
+  drawCanvas.width = cursorCanvas.width = laserCanvas.width = width;
+  drawCanvas.height = cursorCanvas.height = laserCanvas.height = height;
+
+  // Restore the drawing onto the resized canvas
+  drawCtx.putImageData(imageData, 0, 0);
+}
+
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases(); // Initial sizing
 
 let backgroundColor = 'white'; // Define a variable for the background color
 window.clearCanvas = function() {
   drawCtx.fillStyle = backgroundColor;
   drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
-  saveState(); // Save the blank state as the first history item
-  redoStack = []; // Clear redo stack on new canvas
 }
 
 let isDrawingStroke = false; // Tracks if a continuous line is being drawn
 let prevX = 0, prevY = 0;
 
+// --- Laser Pointer Variables ---
+let isLaserPointing = false; // Tracks if a continuous laser line is being drawn
+let prevLaserX = 0, prevLaserY = 0;
+
 // --- Cursor Smoothing ---
 let smoothX = 0, smoothY = 0;
-const SMOOTHING_FACTOR = 0.2; // Lower is smoother but has more "drag". 0.2 is a good starting point.
+const SMOOTHING_FACTOR = 0.4; // Higher value reduces lag for faster movements, making it more responsive.
 let isFirstFrame = true;
 
 let brushSize = 5;
+let eraserSize = 20; // Default eraser size
 const colors = ["black", "red", "green", "blue", "yellow", "purple", "orange"];
 let colorIndex = 0;
 let brushColor = colors[colorIndex];
 window.availableColors = colors; // Expose colors for voice commands
+let laserColor = 'red'; // Default color for the laser pointer
 
 // --- Toolbox Setup ---
 colors.forEach((color, index) => {
@@ -85,6 +107,16 @@ function changeBackgroundColor(newColor) {
 }
 window.changeBackgroundColor = changeBackgroundColor; // Expose for voice commands
 
+function changeLaserColor(newColor) {
+  if (!colors.includes(newColor)) {
+    console.warn(`Laser color "${newColor}" is not available.`);
+    return;
+  }
+  laserColor = newColor;
+  // The voice command will provide user feedback.
+}
+window.changeLaserColor = changeLaserColor; // Expose for voice commands
+
 function changeBrushSize(size) {
   const sizeMap = {
     'small': 5,
@@ -106,6 +138,24 @@ function changeBrushSize(size) {
   if (newActiveBtn) newActiveBtn.classList.add("active");
 }
 window.changeBrushSize = changeBrushSize; // Make it globally accessible
+
+function changeEraserSize(size) {
+  const sizeMap = {
+    'small': 15,
+    'medium': 30,
+    'large': 50
+  };
+
+  const newSize = sizeMap[size.toLowerCase()];
+
+  if (!newSize) {
+    console.warn(`Unknown eraser size: ${size}`);
+    return;
+  }
+
+  eraserSize = newSize;
+}
+window.changeEraserSize = changeEraserSize; // Expose for voice commands
 
 brushSizeBtns.forEach(btn => {
   btn.addEventListener('click', () => {
@@ -142,12 +192,6 @@ const GESTURE_COOLDOWN = 500; // 0.5 seconds
 
 function isFingerUp(landmarks, fingerTipIndex) {
   return landmarks[fingerTipIndex].y < landmarks[fingerTipIndex - 2].y;
-}
-
-function isThumbUp(landmarks) {
-  // For a mirrored right hand, a thumb pointing up will have a smaller x value than its lower joint
-  // We also check that the other fingers are down to make it more specific.
-  return landmarks[4].x < landmarks[3].x && !isFingerUp(landmarks, 8) && !isFingerUp(landmarks, 12) && !isFingerUp(landmarks, 16) && !isFingerUp(landmarks, 20);
 }
 
 function isIndexFingerUp(landmarks) {
@@ -225,10 +269,6 @@ function eraseUnderPalm(landmarks) {
   drawCtx.fill();
 }
 
-function onEraseStart() {
-  saveState(); // Save the state right before the erasing action begins
-}
-
 // --- UI Boundary Check ---
 function isOverUI(x, y) {
   const toolboxRect = document.getElementById('toolbox').getBoundingClientRect();
@@ -257,6 +297,12 @@ function undo() {
   }
 }
 window.undo = undo;
+
+function eraseLastStroke() {
+    // This is essentially an undo, but we give it a specific name for the voice command
+    undo();
+}
+window.eraseLastStroke = eraseLastStroke;
 
 function redo() {
   if (redoStack.length > 0) {
@@ -292,8 +338,8 @@ function drawCursor(landmarks, gestureState, cooldownProgress) {
       cursorCtx.shadowColor = 'transparent';
       break;
     case 'erasing':
-      // A white circle with a black outline to represent the eraser
-      cursorCtx.arc(x, y, 10, 0, 2 * Math.PI); // Eraser size is 20
+      // A white circle representing the eraser, using the dynamic size
+      cursorCtx.arc(x, y, eraserSize / 2, 0, 2 * Math.PI);
       cursorCtx.fillStyle = 'white';
       cursorCtx.fill();
       cursorCtx.strokeStyle = 'black';
@@ -349,12 +395,19 @@ const hands = new Hands({
 
 hands.setOptions({
   maxNumHands: 1,
-  modelComplexity: 0, // Use the faster 'lite' model
+  modelComplexity: 1, // Use the more accurate 'full' model
   minDetectionConfidence: 0.5, // Lower threshold for initial detection
-  minTrackingConfidence: 0.9, // Lower threshold for tracking frame-to-frame
+  minTrackingConfidence: 0.7, // Lowered to better maintain tracking during fast movements.
 });
 
 hands.onResults((results) => {
+  // --- Fading effect for the laser canvas (always apply) ---
+  // This draws a semi-transparent rectangle using 'destination-out' to gradually clear pixels.
+  const FADE_ALPHA = 0.03; // Adjust this value (0.01 - 0.1) for faster/slower fading, slightly slower for better visibility
+  laserCtx.globalCompositeOperation = 'destination-out';
+  laserCtx.fillStyle = `rgba(255, 255, 255, ${FADE_ALPHA})`; // Draw a semi-transparent white over everything
+  laserCtx.fillRect(0, 0, laserCanvas.width, laserCanvas.height);
+  laserCtx.globalCompositeOperation = 'source-over'; // Reset to default for drawing
   cursorCtx.clearRect(0, 0, cursorCanvas.width, cursorCanvas.height);
 
   const now = Date.now();
@@ -391,45 +444,104 @@ hands.onResults((results) => {
     let hoveredElement = handleToolboxInteraction(x, y);
     let gestureState = 'idle';
 
-    // --- Gesture State Logic ---
-    // This section determines the current action based on the hand gesture.
-    // It toggles the 'drawing' and 'erasing' states.
-    let cooldownProgress = (now - lastGestureTime) / GESTURE_COOLDOWN;
+    // --- Determine intended mode based on gestures ---
+    let intendedDrawing = false;
+    let intendedErasing = false;
+    let intendedLaser = false;
+    let intendedPinching = false;
+    let intendedStop = false;
 
-    // Default to idle state unless a specific gesture is detected
-    window.appState.isDrawing = false;
-    window.appState.isErasing = false;
-
-    if (isPinching(landmarks)) {
-      gestureState = 'pinching';
-      // Only allow a click if the cooldown is over
-      if (gestureDelay && hoveredElement) {
-        window.appState.isDrawing = false; window.appState.isErasing = false; // Stop drawing when clicking UI
-        hoveredElement.click();
-        // Reset cooldown timer and last gesture time
-        cooldownProgress = 0;
-        lastGestureTime = now;
-      }
-    } else if (!window.appState.isPausedByVoice) {
-      // Only process drawing/erasing gestures if not paused by a voice command.
-      if (isIndexFingerUp(landmarks)) {
-        window.appState.isDrawing = true; window.appState.isErasing = false;
-      } else if (isOpenPalm(landmarks) && !isIndexFingerUp(landmarks)) {
-        gestureState = 'erasing';
-        // If cooldown is over, perform a single "stamp" erase under the palm.
-        if (gestureDelay && !isOverUI(x, y)) {
-          saveState(); // Save state before erasing for undo functionality.
-          eraseUnderPalm(landmarks);
-          lastGestureTime = now; // Reset cooldown timer.
+    if (!window.appState.isPausedByVoice) {
+        if (isPinching(landmarks)) {
+            intendedPinching = true;
+        } else if (isIndexFingerUp(landmarks)) {
+            // If laser mode is globally enabled, this gesture means laser
+            if (window.appState.isLaserPointer) {
+                intendedLaser = true;
+            } else { // Otherwise, it means drawing
+                intendedDrawing = true;
+            }
+        } else if (isOpenPalm(landmarks) && !isIndexFingerUp(landmarks)) {
+            intendedErasing = true;
+        } else if (isIndexAndMiddleUp(landmarks)) {
+            intendedStop = true;
         }
-      } else if (isIndexAndMiddleUp(landmarks)) { // "Stop" gesture
-        // This is the explicit "stop" gesture.
-        window.appState.isDrawing = false; window.appState.isErasing = false;
-      }
     }
 
-    // --- Drawing/Erasing Logic ---
-    // This block now runs if we are in drawing or erasing mode.
+    // --- Apply intended mode and handle transitions ---
+    // If pinching, it overrides everything else for UI interaction
+    if (intendedPinching) {
+        window.appState.isDrawing = false;
+        window.appState.isErasing = false;
+        window.appState.isLaserPointer = false; // Pinching always turns off laser
+        if (gestureDelay && hoveredElement) {
+            hoveredElement.click();
+            lastGestureTime = now;
+        }
+    } else if (intendedStop) {
+        window.appState.isDrawing = false;
+        window.appState.isErasing = false;
+        window.appState.isLaserPointer = false; // Stop gesture turns off laser
+    } else if (intendedLaser) {
+        // Only activate laser drawing if appState.isLaserPointer is true (from voice command)
+        if (window.appState.isLaserPointer) {
+            window.appState.isDrawing = false;
+            window.appState.isErasing = false;
+            // Laser drawing logic
+            if (!isOverUI(x, y)) {
+                if (!isLaserPointing) {
+                    isLaserPointing = true;
+                    prevLaserX = x;
+                    prevLaserY = y;
+                } else {
+                    laserCtx.strokeStyle = laserColor;
+                    laserCtx.lineWidth = 12; // Further increased laser width for better visibility
+                    laserCtx.lineCap = "round";
+                    laserCtx.beginPath();
+                    laserCtx.moveTo(prevLaserX, prevLaserY);
+                    laserCtx.lineTo(x, y);
+                    laserCtx.stroke();
+                    prevLaserX = x;
+                    prevLaserY = y;
+                }
+            } else {
+                isLaserPointing = false; // Stop laser drawing if over UI
+            }
+        } else { // If intendedLaser but appState.isLaserPointer is false, it's just an idle index finger
+            isLaserPointing = false;
+        }
+    } else if (intendedDrawing) {
+        // If laser mode was active, clear its canvas before switching to drawing
+        if (window.appState.isLaserPointer && laserCtx) {
+            laserCtx.clearRect(0, 0, laserCanvas.width, laserCanvas.height);
+        }
+        window.appState.isLaserPointer = false; // Turn off laser mode
+        window.appState.isDrawing = true;
+        window.appState.isErasing = false;
+    } else if (intendedErasing) {
+        // If laser mode was active, clear its canvas before switching to erasing
+        if (window.appState.isLaserPointer && laserCtx) {
+            laserCtx.clearRect(0, 0, laserCanvas.width, laserCanvas.height);
+        }
+        window.appState.isLaserPointer = false; // Turn off laser mode
+        window.appState.isDrawing = false;
+        window.appState.isErasing = true;
+        if (gestureDelay && !isOverUI(x, y)) {
+            saveState();
+            eraseUnderPalm(landmarks);
+            lastGestureTime = now;
+        }
+    } else { // No specific gesture detected, or paused by voice
+        // If no specific gesture, and not in laser mode, stop drawing/erasing
+        if (!window.appState.isLaserPointer) {
+            window.appState.isDrawing = false;
+            window.appState.isErasing = false;
+        }
+        isLaserPointing = false; // Stop laser drawing if no laser gesture
+    }
+
+    // --- Drawing/Erasing Logic (permanent strokes) ---
+    let cooldownProgress = (now - lastGestureTime) / GESTURE_COOLDOWN;
     const isDrawingOrErasing = (window.appState.isDrawing || window.appState.isErasing);
 
     if (isDrawingOrErasing && !isOverUI(x, y)) {
@@ -443,15 +555,12 @@ hands.onResults((results) => {
         // For subsequent points in the stroke, draw a smooth curve
         // Set brush properties for the current stroke
         drawCtx.strokeStyle = window.appState.isErasing ? backgroundColor : brushColor;
-        drawCtx.lineWidth = window.appState.isErasing ? 20 : brushSize;
+        drawCtx.lineWidth = window.appState.isErasing ? eraserSize : brushSize;
         drawCtx.lineCap = "round";
 
-        // --- Smoothing Logic ---
-        // Draw a quadratic curve to the midpoint between the previous and current points.
-        // This creates a much smoother line, especially during fast movements.
-        const midX = (prevX + x) / 2;
-        const midY = (prevY + y) / 2;
-        drawCtx.quadraticCurveTo(prevX, prevY, midX, midY);
+        // Draw a line directly to the new smoothed point.
+        // This provides a more direct and accurate representation of the cursor's path.
+        drawCtx.lineTo(x, y);
         drawCtx.stroke();
       }
 
@@ -460,24 +569,27 @@ hands.onResults((results) => {
       prevY = y;
     }
 
-    // If we are not drawing/erasing (or are over the UI), end the current stroke.
-    if (!isDrawingOrErasing || isOverUI(x, y)) {
+    // If we are not drawing/erasing (or are over the UI, or in laser mode), end the current stroke.
+    if (!isDrawingOrErasing || isOverUI(x, y) || window.appState.isLaserPointer) {
       isDrawingStroke = false;
     }
 
     // --- Cursor State Logic ---
-    // This determines what the cursor should look like based on the current state.
-    if (window.appState.isErasing) {
-      gestureState = 'erasing';
-    } else if (window.appState.isDrawing) {
-      gestureState = 'drawing';
-    }
+    if (intendedPinching) gestureState = 'pinching';
+    else if (window.appState.isDrawing) gestureState = 'drawing';
+    else if (window.appState.isErasing) gestureState = 'erasing';
+    else if (window.appState.isLaserPointer) gestureState = 'laserPointer'; // This will be true if voice command enabled it
 
     drawCursor(landmarks, gestureState, cooldownProgress); // Pass cooldown progress to the cursor
   } else {
     // If hand is lost, ensure we are not in a drawing stroke.
     isDrawingStroke = false;
+    isLaserPointing = false; // Stop laser pointing if hand is lost
     isFirstFrame = true; // Reset for when the hand is detected again
+    // Clear laser canvas if hand is lost
+    if (laserCtx) {
+        laserCtx.clearRect(0, 0, laserCanvas.width, laserCanvas.height);
+    }
   }
 });
 
@@ -490,4 +602,9 @@ const camera = new Camera(video, {
 });
 camera.start();
 
-window.clearCanvas(); // Initialize canvas with a white background and save initial state
+drawCtx.fillStyle = backgroundColor;
+drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+saveState(); // Save the initial blank state
+// Expose laserCtx and laserCanvas globally for voice.js to clear
+window.laserCtx = laserCtx;
+window.laserCanvas = laserCanvas;
