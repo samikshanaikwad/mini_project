@@ -3,8 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let isVoiceEnabled = false; // Start with voice commands disabled
     let recognition;
     let statusTimeout;
-    let shouldRestart = true; // Controls whether to restart recognition on 'end'
-    // --- Voice Command Setup ---
+    let shouldRestart = true; // end recognition only if stopped
+    // Voice Command Setup
     function setupVoiceCommands() {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 voiceStatus.textContent = "Listening for commands...";
             }
         };
-
+// Function to update status with optional temporary message
         const updateStatus = (message, isTemporary = false) => {
             clearTimeout(statusTimeout);
             voiceStatus.textContent = message;
@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }, 2500);
             }
         };
-
+// Define voice commands and their actions
         const commands = [
             { keywords: ["stop voice"], action: () => {
                 isVoiceEnabled = false;
@@ -45,12 +45,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.appState.isDrawing = false;
                 window.appState.isErasing = false;
                 window.appState.isPausedByVoice = true; // Pause gesture detection
-                // If laser mode was active, turn it off and clear its canvas
-                if (window.appState.isLaserPointer) {
-                    window.appState.isLaserPointer = false;
-                    if (window.laserCtx && window.laserCanvas) window.laserCtx.clearRect(0, 0, window.laserCanvas.width, window.laserCanvas.height);
-                }
-
             } },
             { keywords: ["draw", "start drawing"], action: () => {
                 window.appState.isDrawing = true;
@@ -58,13 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.appState.isPausedByVoice = false; // Unpause gesture detection
             } },
             { keywords: ["erase"], action: () => {
-                // This command will now function like an "undo" for the last stroke.
-                // If laser mode was active, turn it off and clear its canvas
-                if (window.appState.isLaserPointer) {
-                    window.appState.isLaserPointer = false;
-                    if (window.laserCtx && window.laserCanvas) window.laserCtx.clearRect(0, 0, window.laserCanvas.width, window.laserCanvas.height);
-                }
-
+                // This command will function like an "undo" for the last stroke.
                 if (window.eraseLastStroke) window.eraseLastStroke();
                 updateStatus('Erased last stroke.', true);
             } },
@@ -76,16 +64,6 @@ document.addEventListener('DOMContentLoaded', () => {
             { keywords: ["large"], action: () => window.changeBrushSize && window.changeBrushSize('large') },
             { keywords: ["save"], action: () => window.saveDrawing && window.saveDrawing() },
         ];
-        // Add a new command for laser pointer mode
-        commands.push({ keywords: ["laser mode", "pointer mode"], action: () => {
-            window.appState.isLaserPointer = !window.appState.isLaserPointer;
-            window.appState.isDrawing = false; // Turn off other modes
-            window.appState.isErasing = false;
-            // Clear laser canvas if turning off
-            if (!window.appState.isLaserPointer && window.laserCtx && window.laserCanvas) window.laserCtx.clearRect(0, 0, window.laserCanvas.width, window.laserCanvas.height);
-            updateStatus(`Laser mode ${window.appState.isLaserPointer ? 'enabled' : 'disabled'}.`, true);
-        } });
-
         recognition.onresult = (event) => {
             const last = event.results.length - 1;
             const command = event.results[last][0].transcript.trim().toLowerCase();
@@ -98,13 +76,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 return; // Ignore other commands until enabled
             }
 
-            // --- Process commands only if voice is enabled ---
+            // Process commands only if voice is enabled
             updateStatus(`Heard: "${command}"`, true);
 
             // Find and execute the first matching command
             for (const cmd of commands) {
-                // Use a regex with word boundaries (\b) to match whole words only.
-                // This prevents "back" in "background" from triggering "undo".
+                // word matching using regex to avoid partial matches
                 const match = cmd.keywords.some(keyword => new RegExp(`\\b${keyword}\\b`).test(command));
                 if (match) {
                     cmd.action();
@@ -118,16 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (foundColor) {
                     window.changeBackgroundColor(foundColor);
                     updateStatus(`Background set to ${foundColor}.`, true);
-                    return; // Command handled, exit.
-                }
-            }
-
-            // Check for laser color command
-            if (command.includes("laser color") && window.changeLaserColor) {
-                const foundColor = window.availableColors.find(color => command.includes(color));
-                if (foundColor) {
-                    window.changeLaserColor(foundColor);
-                    updateStatus(`Laser color set to ${foundColor}.`, true);
                     return; // Command handled, exit.
                 }
             }
@@ -153,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         recognition.onerror = (event) => {
-            // For 'not-allowed' or 'service-not-allowed', the browser has blocked recognition. Stop trying.
+            // For 'not-allowed' errors, do not attempt to restart
             if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                 shouldRestart = false;
                 updateStatus("Voice recognition disabled by browser.");
