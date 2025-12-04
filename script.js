@@ -199,7 +199,7 @@ function isIndexAndMiddleUp(landmarks) {
 }
 
 function isOpenPalm(landmarks) {
-  // EAll 4 main fingers are up
+  // All 4 main fingers are up
   return isFingerUp(landmarks, 8) && isFingerUp(landmarks, 12) && isFingerUp(landmarks, 16) && isFingerUp(landmarks, 20) && !isPinching(landmarks);
 }
 
@@ -495,6 +495,7 @@ hands.onResults((results) => {
   }
 });
 
+// Camera Setup 
 const camera = new Camera(video, {
   onFrame: async () => {
     await hands.send({ image: video });
